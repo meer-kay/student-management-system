@@ -1,7 +1,7 @@
 "use client";
 
 import * as Tooltip from "@radix-ui/react-tooltip";
-import { Eye, Pencil, Trash2 } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { avatarTone, formatDate, initials } from "@/lib/format";
 import type { Student } from "@/lib/types";
 
@@ -40,20 +40,24 @@ export function RecordTable({ students, loading, onView, onEdit, onDelete }: Rec
             <th scope="col">Class</th>
             <th scope="col">Status</th>
             <th scope="col">Updated</th>
-            <th scope="col">
-              <span className="sd-sr">Actions</span>
-            </th>
+            <th scope="col" className="sd-col-num"><span className="sd-sr">Row</span></th>
           </tr>
         </thead>
         <tbody>
-          {students.map((student) => (
-            <tr key={student.id}>
+          {students.map((student, index) => (
+            <tr key={student.id} className="sd-row-clickable" onClick={() => onView(student.id)}>
               <td className="sd-cell-name" data-label="Student">
                 <div className="sd-person">
                   <span className={`sd-avatar ${avatarTone(student.name)}`} aria-hidden="true">
                     {initials(student.name)}
                   </span>
                   <span className="sd-person-name">{student.name}</span>
+                </div>
+                <div className="sd-mobile-meta">
+                  <span className={`sd-pill sd-mobile-pill is-${student.status === "Active" ? "active" : "inactive"}`}>
+                    {student.status}
+                  </span>
+                  <ChevronRight size={16} className="sd-mobile-chevron" aria-hidden="true" />
                 </div>
               </td>
               <td data-label="Email">
@@ -67,16 +71,11 @@ export function RecordTable({ students, loading, onView, onEdit, onDelete }: Rec
                 </span>
               </td>
               <td data-label="Updated">{formatDate(student.updatedAt)}</td>
-              <td className="sd-cell-actions" data-label="Actions">
+              <td className="sd-cell-actions sd-cell-num" data-label="No." onClick={(e) => e.stopPropagation()}>
+                <span className="sd-row-num">{index + 1}</span>
                 <div className="sd-actions">
-                  <IconTip label={`View ${student.name}`} onClick={() => onView(student.id)}>
-                    <Eye size={16} />
-                  </IconTip>
-                  <IconTip label={`Edit ${student.name}`} onClick={() => onEdit(student)}>
-                    <Pencil size={16} />
-                  </IconTip>
-                  <IconTip label={`Delete ${student.name}`} danger onClick={() => onDelete(student)}>
-                    <Trash2 size={16} />
+                  <IconTip label={`Open ${student.name}`} onClick={() => onView(student.id)}>
+                    <ChevronRight size={16} />
                   </IconTip>
                 </div>
               </td>
@@ -90,25 +89,23 @@ export function RecordTable({ students, loading, onView, onEdit, onDelete }: Rec
 
 function IconTip({
   label,
-  danger,
   onClick,
   children,
 }: {
   label: string;
-  danger?: boolean;
   onClick: () => void;
   children: React.ReactNode;
 }) {
   return (
     <Tooltip.Root>
       <Tooltip.Trigger asChild>
-        <button type="button" className={`sd-icon-btn${danger ? " is-danger" : ""}`} aria-label={label} onClick={onClick}>
+        <button type="button" className="sd-icon-btn" aria-label={label} onClick={onClick}>
           {children}
         </button>
       </Tooltip.Trigger>
       <Tooltip.Portal>
         <Tooltip.Content className="sd-tooltip" sideOffset={6}>
-          {label.replace(/^(View|Edit|Delete)\s/, "$1 · ").split(" · ")[0]}
+          {label.split(" ")[0]}
           <Tooltip.Arrow className="sd-tooltip-arrow" />
         </Tooltip.Content>
       </Tooltip.Portal>

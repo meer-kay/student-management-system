@@ -159,7 +159,7 @@ export function Dashboard() {
           </a>
         </nav>
         <p className="sd-sidebar-note">
-          Records are stored in PostgreSQL. This desk only shows what the API returns.
+          Manage and track all enrolled students from one place.
         </p>
         <div className="sd-sidebar-foot">
           <ThemeToggle />
@@ -172,9 +172,9 @@ export function Dashboard() {
           <div>
             <p className="sd-kicker">Student management</p>
             <h1>Records</h1>
-            <p className="sd-lede">Create, search, and update the register. Every change is written through the API.</p>
+            <p className="sd-tagline">Create <span aria-hidden="true">·</span> Search <span aria-hidden="true">·</span> Manage</p>
           </div>
-          <button type="button" className="sd-btn sd-btn-primary" onClick={openCreate}>
+          <button type="button" className="sd-btn sd-btn-primary sd-add-desktop" onClick={openCreate}>
             <Plus size={18} />
             Add student
           </button>
@@ -204,7 +204,7 @@ export function Dashboard() {
         </section>
 
         <div className="sd-toolbar">
-          <div className="sd-search">
+          <div className="sd-search sd-search-mobile">
             <Search size={16} aria-hidden="true" />
             <label className="sd-sr" htmlFor="student-search">
               Search students
@@ -221,6 +221,11 @@ export function Dashboard() {
               </button>
             ) : null}
           </div>
+
+          <button type="button" className="sd-btn sd-btn-primary sd-add-mobile" onClick={openCreate}>
+            <Plus size={18} />
+            Add
+          </button>
 
           <div className="sd-segment" role="radiogroup" aria-label="Filter by status">
             {(["All", "Active", "Inactive"] as const).map((option) => (
@@ -352,7 +357,12 @@ export function Dashboard() {
         onOpenChange={setFormOpen}
         onSubmit={(input) => saveMutation.mutate(input)}
       />
-      <StudentDetailDialog studentId={detailId} onOpenChange={(open) => !open && setDetailId(null)} />
+      <StudentDetailDialog
+        studentId={detailId}
+        onOpenChange={(open) => !open && setDetailId(null)}
+        onEdit={(student) => { setDetailId(null); openEdit(student); }}
+        onDelete={(student) => { setDetailId(null); setDeleteTarget(student); }}
+      />
       <DeleteStudentDialog
         student={deleteTarget}
         pending={deleteMutation.isPending}

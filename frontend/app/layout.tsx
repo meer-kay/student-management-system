@@ -18,7 +18,7 @@ const display = Fraunces({
 
 export const metadata: Metadata = {
   title: "Registrar · Student Management",
-  description: "Create, search, update, and delete student records stored in Supabase.",
+  description: "Create, search, update, and delete student records.",
 };
 
 const themeScript = `

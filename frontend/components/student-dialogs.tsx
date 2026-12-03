@@ -94,8 +94,8 @@ export function StudentFormDialog({
           <Dialog.Title className="sd-dialog-title">{title}</Dialog.Title>
           <Dialog.Description id={`${formId}-desc`} className="sd-dialog-copy">
             {mode === "create"
-              ? "The record is saved to Supabase as soon as you create it."
-              : "Updates appear in the register without a page refresh."}
+              ? "Fill in the details below to add a new student."
+              : "Update the student's information below."}
           </Dialog.Description>
 
           {formError ? (
@@ -220,9 +220,13 @@ function Field({
 export function StudentDetailDialog({
   studentId,
   onOpenChange,
+  onEdit,
+  onDelete,
 }: {
   studentId: string | null;
   onOpenChange: (open: boolean) => void;
+  onEdit?: (student: Student) => void;
+  onDelete?: (student: Student) => void;
 }) {
   const query = useQuery({
     queryKey: ["student", studentId],
@@ -239,7 +243,7 @@ export function StudentDetailDialog({
         <Dialog.Content className="sd-dialog">
           <Dialog.Title className="sd-dialog-title">{student?.name ?? "Student details"}</Dialog.Title>
           <Dialog.Description className="sd-dialog-copy">
-            Loaded from the student record in Supabase.
+            Full details for this student record.
           </Dialog.Description>
           {query.isLoading ? <p className="sd-muted">Loading record…</p> : null}
           {query.isError ? (
@@ -248,8 +252,30 @@ export function StudentDetailDialog({
             </p>
           ) : null}
           {student ? <DetailList student={student} /> : null}
-          <div className="sd-dialog-actions">
-            <Dialog.Close className="sd-btn sd-btn-primary">Close</Dialog.Close>
+          <div className="sd-dialog-actions" style={{ justifyContent: "space-between" }}>
+            <div style={{ display: "flex", gap: "8px" }}>
+              {student && onDelete && (
+                <button
+                  type="button"
+                  className="sd-btn sd-btn-danger"
+                  onClick={() => { onOpenChange(false); onDelete(student); }}
+                >
+                  Delete
+                </button>
+              )}
+            </div>
+            <div style={{ display: "flex", gap: "8px" }}>
+              {student && onEdit && (
+                <button
+                  type="button"
+                  className="sd-btn"
+                  onClick={() => { onOpenChange(false); onEdit(student); }}
+                >
+                  Edit
+                </button>
+              )}
+              <Dialog.Close className="sd-btn sd-btn-primary">Close</Dialog.Close>
+            </div>
           </div>
         </Dialog.Content>
       </Dialog.Portal>
@@ -298,7 +324,7 @@ export function DeleteStudentDialog({
           <AlertDialog.Title className="sd-dialog-title">Delete student</AlertDialog.Title>
           <AlertDialog.Description className="sd-dialog-copy">
             {student
-              ? `Delete ${student.name}? This removes the record from Supabase and cannot be undone.`
+              ? `Delete ${student.name}? This action cannot be undone.`
               : "Delete this student?"}
           </AlertDialog.Description>
           <div className="sd-dialog-actions">
