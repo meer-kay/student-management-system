@@ -1,6 +1,7 @@
-import type { PostgrestError } from "@supabase/supabase-js";
+
+import { Prisma, Status as PrismaStatus } from "@prisma/client";
 import { AppError } from "../errors.js";
-import { getSupabase } from "../supabase.js";
+import { prisma } from "../lib/prisma.js";
 import type { ListQuery, StudentBody } from "../validators/student.js";
 
 export type StudentStatus = "Active" | "Inactive";
@@ -14,17 +15,6 @@ export type Student = {
   status: StudentStatus;
   createdAt: string;
   updatedAt: string;
-};
-
-type StudentRow = {
-  id: string;
-  name: string;
-  email: string;
-  phone: string;
-  class: string;
-  status: StudentStatus;
-  created_at: string;
-  updated_at: string;
 };
 
 export type StudentList = {
@@ -42,153 +32,187 @@ export type StudentList = {
   };
 };
 
-function toStudent(row: StudentRow): Student {
+function toStudent(row: {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  class: string;
+  status: PrismaStatus;
+  createdAt: Date;
+  updatedAt: Date;
+}): Student {
   return {
     id: row.id,
     name: row.name,
     email: row.email,
     phone: row.phone,
     class: row.class,
-    status: row.status,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
+    status: row.status === PrismaStatus.ACTIVE ? "Active" : "Inactive",
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
   };
 }
 
-function raiseDatabaseError(error: PostgrestError): never {
-  console.error("Supabase error", error.code, error.message);
+function toPrismaStatus(status: StudentStatus): PrismaStatus {
+  return status === "Active"
+    ? PrismaStatus.ACTIVE
+    : PrismaStatus.INACTIVE;
+}
 
-  if (error.code === "23505") {
+function handleDatabaseError(error: unknown): never {
+  if (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2002"
+  ) {
     throw new AppError("A student with this email already exists.", 409, {
       email: "This email is already in use.",
     });
   }
 
-  if (error.code === "PGRST205" || error.code === "42P01") {
-    throw new AppError(
-      "The students table is missing. Apply supabase/migrations/20261202120000_create_students.sql in the Supabase SQL editor.",
-      500,
-    );
+  if (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2025"
+  ) {
+    throw new AppError("Student not found.", 404);
   }
 
+  console.error("Prisma error:", error);
   throw new AppError("The database request failed.", 500);
 }
 
-function sanitizeSearch(value: string) {
-  return value.replace(/[%_,()'"]/g, " ").replace(/\s+/g, " ").trim();
-}
+export async function listStudents(
+  query: ListQuery,
+): Promise<StudentList> {
+  const where: Prisma.StudentWhereInput = {};
 
-async function countWhere(status?: StudentStatus) {
-  let query = getSupabase().from("students").select("*", { count: "exact", head: true });
-  if (status) query = query.eq("status", status);
-  const { count, error } = await query;
-  if (error) raiseDatabaseError(error);
-  return count ?? 0;
-}
-
-export async function listStudents(query: ListQuery): Promise<StudentList> {
-  const supabase = getSupabase();
-  const column = query.sortBy === "createdAt" ? "created_at" : "name";
-  const from = (query.page - 1) * query.limit;
-  const to = from + query.limit - 1;
-
-  let rowsQuery = supabase.from("students").select("*", { count: "exact" });
-
-  if (query.status) rowsQuery = rowsQuery.eq("status", query.status);
-
-  const search = query.search ? sanitizeSearch(query.search) : "";
-  if (search) {
-    const pattern = `"%${search}%"`;
-    rowsQuery = rowsQuery.or(
-      ["name", "email", "phone", "class"].map((column) => `${column}.ilike.${pattern}`).join(","),
-    );
+  if (query.status) {
+    where.status = toPrismaStatus(query.status);
   }
 
-  rowsQuery = rowsQuery.order(column, { ascending: query.sortOrder === "asc" }).range(from, to);
+  if (query.search) {
+    where.OR = [
+      { name: { contains: query.search, mode: "insensitive" } },
+      { email: { contains: query.search, mode: "insensitive" } },
+      { phone: { contains: query.search, mode: "insensitive" } },
+      { class: { contains: query.search, mode: "insensitive" } },
+    ];
+  }
 
-  const [rowsResult, total, active, inactive] = await Promise.all([
-    rowsQuery,
-    countWhere(),
-    countWhere("Active"),
-    countWhere("Inactive"),
-  ]);
+  const skip = (query.page - 1) * query.limit;
 
-  if (rowsResult.error) raiseDatabaseError(rowsResult.error);
+  try {
+    const [rows, filtered, total, active, inactive] =
+      await Promise.all([
+        prisma.student.findMany({
+          where,
+          skip,
+          take: query.limit,
+          orderBy: {
+            [query.sortBy]: query.sortOrder,
+          },
+        }),
+        prisma.student.count({ where }),
+        prisma.student.count(),
+        prisma.student.count({
+          where: { status: PrismaStatus.ACTIVE },
+        }),
+        prisma.student.count({
+          where: { status: PrismaStatus.INACTIVE },
+        }),
+      ]);
 
-  const filtered = rowsResult.count ?? 0;
-
-  return {
-    students: ((rowsResult.data ?? []) as StudentRow[]).map(toStudent),
-    meta: {
-      page: query.page,
-      limit: query.limit,
-      total: filtered,
-      totalPages: Math.max(1, Math.ceil(filtered / query.limit)),
-      stats: { total, active, inactive },
-    },
-  };
+    return {
+      students: rows.map(toStudent),
+      meta: {
+        page: query.page,
+        limit: query.limit,
+        total: filtered,
+        totalPages: Math.max(
+          1,
+          Math.ceil(filtered / query.limit),
+        ),
+        stats: {
+          total,
+          active,
+          inactive,
+        },
+      },
+    };
+  } catch (error) {
+    handleDatabaseError(error);
+  }
 }
 
 export async function getStudent(id: string): Promise<Student> {
-  const { data, error } = await getSupabase().from("students").select("*").eq("id", id).maybeSingle();
-  if (error) raiseDatabaseError(error);
-  if (!data) throw new AppError("Student not found.", 404);
-  return toStudent(data as StudentRow);
-}
-
-async function assertEmailAvailable(email: string, ignoreId?: string) {
-  const { data, error } = await getSupabase().from("students").select("id").eq("email", email).maybeSingle();
-  if (error) raiseDatabaseError(error);
-  if (data && data.id !== ignoreId) {
-    throw new AppError("A student with this email already exists.", 409, {
-      email: "This email is already in use.",
+  try {
+    const student = await prisma.student.findUnique({
+      where: { id },
     });
+
+    if (!student) {
+      throw new AppError("Student not found.", 404);
+    }
+
+    return toStudent(student);
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    handleDatabaseError(error);
   }
 }
 
-export async function createStudent(input: StudentBody): Promise<Student> {
-  await assertEmailAvailable(input.email);
+export async function createStudent(
+  input: StudentBody,
+): Promise<Student> {
+  try {
+    const student = await prisma.student.create({
+      data: {
+        name: input.name,
+        email: input.email,
+        phone: input.phone,
+        class: input.class,
+        status: toPrismaStatus(input.status),
+      },
+    });
 
-  const { data, error } = await getSupabase()
-    .from("students")
-    .insert({
-      name: input.name,
-      email: input.email,
-      phone: input.phone,
-      class: input.class,
-      status: input.status,
-    })
-    .select("*")
-    .single();
-
-  if (error) raiseDatabaseError(error);
-  return toStudent(data as StudentRow);
+    return toStudent(student);
+  } catch (error) {
+    handleDatabaseError(error);
+  }
 }
 
-export async function updateStudent(id: string, input: StudentBody): Promise<Student> {
-  await getStudent(id);
-  await assertEmailAvailable(input.email, id);
+export async function updateStudent(
+  id: string,
+  input: StudentBody,
+): Promise<Student> {
+  try {
+    const student = await prisma.student.update({
+      where: { id },
+      data: {
+        name: input.name,
+        email: input.email,
+        phone: input.phone,
+        class: input.class,
+        status: toPrismaStatus(input.status),
+      },
+    });
 
-  const { data, error } = await getSupabase()
-    .from("students")
-    .update({
-      name: input.name,
-      email: input.email,
-      phone: input.phone,
-      class: input.class,
-      status: input.status,
-    })
-    .eq("id", id)
-    .select("*")
-    .single();
-
-  if (error) raiseDatabaseError(error);
-  return toStudent(data as StudentRow);
+    return toStudent(student);
+  } catch (error) {
+    handleDatabaseError(error);
+  }
 }
 
-export async function deleteStudent(id: string): Promise<{ id: string }> {
-  await getStudent(id);
-  const { error } = await getSupabase().from("students").delete().eq("id", id);
-  if (error) raiseDatabaseError(error);
-  return { id };
+export async function deleteStudent(
+  id: string,
+): Promise<{ id: string }> {
+  try {
+    await prisma.student.delete({
+      where: { id },
+    });
+
+    return { id };
+  } catch (error) {
+    handleDatabaseError(error);
+  }
 }

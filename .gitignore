@@ -11,3 +11,7 @@ frontend/.env.local
 .vercel
 coverage/
 *.tsbuildinfo
+# Environment example files
+.env.*
+!.env.example
+!backend/.env.example

@@ -31,9 +31,9 @@ export const studentBodySchema = z.object({
     .trim()
     .min(1, "Enter a class.")
     .max(40, "Class must be 40 characters or fewer."),
-  status: z.enum(["Active", "Inactive"], {
-    errorMap: () => ({ message: "Status must be Active or Inactive." }),
-  }),
+    status: z.enum(["Active", "Inactive"], {
+      error: "Status must be Active or Inactive.",
+    }),
 });
 
 export const listQuerySchema = z.object({

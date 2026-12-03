@@ -83,7 +83,7 @@ export function Dashboard() {
       if (editing) await queryClient.invalidateQueries({ queryKey: ["student", editing.id] });
       toast({
         title: formMode === "edit" ? "Student updated" : "Student added",
-        description: result.message ?? `${result.data.name} is saved in Supabase.`,
+        description: result.message ?? `${result.data.name} Student saved successfully.`,
       });
     },
     onError: (error) => {
@@ -159,7 +159,7 @@ export function Dashboard() {
           </a>
         </nav>
         <p className="sd-sidebar-note">
-          Records are stored in Supabase. This desk only shows what the API returns.
+          Records are stored in PostgreSQL. This desk only shows what the API returns.
         </p>
         <div className="sd-sidebar-foot">
           <ThemeToggle />

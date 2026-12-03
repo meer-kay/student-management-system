@@ -18,6 +18,6 @@ const app = createApp();
 app.listen(env.port, () => {
   console.log(`API listening on http://localhost:${env.port}`);
   if (!env.configured) {
-    console.log("Supabase env is missing. Student routes will return 503 until backend/.env is set.");
+    console.log("DATABASE_URL is missing. Check backend/.env.");
   }
 });

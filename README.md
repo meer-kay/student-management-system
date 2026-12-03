@@ -1,61 +1,165 @@
 # Student Management System
 
-A registrar desk for student records. The Next.js interface talks to an Express API, and the API reads and writes a Supabase Postgres database.
+A full-stack student management application for creating, viewing, searching, updating, and deleting student records.
 
-## Stack
+The frontend is built with Next.js and React. It communicates with a Node.js and Express REST API, which uses Prisma ORM to access a PostgreSQL database hosted on Supabase.
 
-- Frontend: Next.js, React, TypeScript, Radix UI
-- Backend: Node.js, Express
-- Database: Supabase
-- Client: `@supabase/supabase-js`
+## Technology Stack
 
-## Setup
+- **Frontend:** Next.js, React, TypeScript, Tailwind CSS
+- **Backend:** Node.js, Express, TypeScript
+- **Database:** PostgreSQL (Supabase)
+- **ORM:** Prisma
+- **Validation:** Zod
 
-1. Create a Supabase project.
-2. In the SQL editor, run `supabase/migrations/20261202120000_create_students.sql`.
-3. Optional: run `supabase/seed.sql` for ten sample students.
-4. Copy the environment file and add the project URL and service role key.
+## Features
+
+- Create, view, update, and delete student records.
+- Search students by name, email, phone, or class.
+- Filter students by Active or Inactive status.
+- Pagination and sorting.
+- Dashboard statistics for total, active, and inactive students.
+- Email uniqueness validation.
+- Responsive user interface.
+- API error handling and input validation.
+
+## Student Fields
+
+| Field | Description |
+|---|---|
+| id | Unique UUID |
+| name | Student name |
+| email | Unique email address |
+| phone | Student phone number |
+| class | Student's class |
+| status | Active or Inactive |
+| createdAt | Record creation timestamp |
+| updatedAt | Last update timestamp |
+
+## Prerequisites
+
+- Node.js
+- npm
+- A PostgreSQL database (a Supabase PostgreSQL project can be used)
+
+## Installation and Setup
+
+### 1. Clone the repository
 
 ```bash
-cp .env.example backend/.env
+git clone https://github.com/meer-kay/student-management-system.git
+cd student-management-system
 ```
 
-The service role key stays in `backend/.env`. The browser only calls the Express API.
-
-5. Install and start both apps.
+### 2. Install dependencies
 
 ```bash
 npm install
+```
+
+### 3. Configure environment variables
+
+Create the backend environment file:
+
+```bash
+cp backend/.env.example backend/.env
+```
+
+Update `backend/.env` with your PostgreSQL connection string and settings:
+
+```env
+DATABASE_URL="your-postgresql-connection-string"
+PORT=4000
+CLIENT_ORIGIN="http://localhost:3000"
+```
+
+Never commit your real `.env` file or database credentials.
+
+### 4. Apply database migrations
+
+```bash
+cd backend
+npx prisma migrate deploy
+cd ..
+```
+
+This applies the existing Prisma migrations to the configured PostgreSQL database.
+
+### 5. Start the application
+
+From the project root:
+
+```bash
 npm run dev
 ```
 
-- Web: http://localhost:3000
-- API: http://localhost:4000
+- Frontend: http://localhost:3000
+- Backend API: http://localhost:4000
+- Health check: http://localhost:4000/health
 
-`GET /health` reports whether Supabase credentials are present.
-
-## API
+## REST API Endpoints
 
 | Method | Endpoint | Description |
-| --- | --- | --- |
-| GET | `/api/students` | List students. Supports `search`, `status`, `page`, `limit`, `sortBy`, `sortOrder`. |
-| GET | `/api/students/:id` | Fetch one student. |
-| POST | `/api/students` | Create a student. |
-| PUT | `/api/students/:id` | Update a student. |
-| DELETE | `/api/students/:id` | Delete a student. |
+|---|---|---|
+| GET | `/api/students` | Retrieve students |
+| GET | `/api/students/:id` | Retrieve one student |
+| POST | `/api/students` | Create a student |
+| PUT | `/api/students/:id` | Update a student |
+| DELETE | `/api/students/:id` | Delete a student |
 
-List responses include pagination and unfiltered totals for all, active, and inactive students. Search and status filters run in Supabase.
+The student listing endpoint supports search, status filtering, pagination, and sorting.
 
-Successful responses use `{ success, data, message?, meta? }`. Errors use `{ success: false, error: { message, details? } }`.
+## API Responses
 
-## Student fields
+Successful responses use the following structure:
 
-`id`, `name`, `email`, `phone`, `class`, `status` (`Active` or `Inactive`), `createdAt`, `updatedAt`.
+```json
+{
+  "success": true,
+  "data": {},
+  "message": "Optional message",
+  "meta": {}
+}
+```
 
-Email is stored in lowercase and must be unique.
+Error responses use:
 
-## Scripts
+```json
+{
+  "success": false,
+  "error": {
+    "message": "Error description"
+  }
+}
+```
 
-- `npm run dev` starts the API and the web app
-- `npm run build` compiles both packages
-- `npm run typecheck` runs TypeScript in both packages
+## Prisma
+
+The Prisma schema is located in:
+
+`backend/prisma/schema.prisma`
+
+Database migrations are stored in:
+
+`backend/prisma/migrations/`
+
+To create and apply a new migration during development:
+
+```bash
+cd backend
+npx prisma migrate dev --name migration_name
+```
+
+## Available Scripts
+
+Run these commands from the project root:
+
+- `npm run dev` — Start the frontend and backend.
+- `npm run build` — Build the application.
+- `npm run typecheck` — Run TypeScript checks.
+
+Backend-specific scripts can be run from the `backend` directory:
+
+- `npm run dev` — Start the Express development server.
+- `npm run build` — Compile the backend.
+- `npm run typecheck` — Check backend TypeScript types.
